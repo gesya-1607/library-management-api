@@ -1,0 +1,39 @@
+# Dependencies
+/node_modules
+
+# Build output & TypeScript build cache
+/dist
+*.tsbuildinfo
+
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# Environment & Secrets (NEVER commit credentials, passwords, or API keys)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.secret
+secrets.json
+*secrets*.json
+*credentials*.json
+.pgpass
+
+# Coverage & Test artifacts
+/coverage
+/.nyc_output
+
+# IDE / OS
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+Thumbs.db
+
+# Prisma temporary / local SQLite files if any
+*.db
+*.db-journal

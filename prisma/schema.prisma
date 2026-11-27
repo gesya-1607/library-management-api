@@ -1,0 +1,77 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum LoanStatus {
+  BORROWED
+  RETURNED
+}
+
+model Book {
+  id        Int        @id @default(autoincrement())
+  title     String
+  author    String
+  isbn      String     @unique
+  publisher String
+  stock     Int        @default(0)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  loanItems LoanItem[]
+
+  @@index([title])
+  @@index([author])
+  @@map("books")
+}
+
+model Member {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  phone     String
+  address   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  loans     Loan[]
+
+  @@index([name])
+  @@map("members")
+}
+
+model Loan {
+  id         Int        @id @default(autoincrement())
+  memberId   Int
+  loanDate   DateTime   @default(now())
+  dueDate    DateTime
+  returnDate DateTime?
+  status     LoanStatus @default(BORROWED)
+  totalFine  Int        @default(0)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  member Member     @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  items  LoanItem[]
+
+  @@index([memberId])
+  @@index([status])
+  @@map("loans")
+}
+
+model LoanItem {
+  id       Int @id @default(autoincrement())
+  loanId   Int
+  bookId   Int
+  quantity Int
+
+  loan Loan @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@unique([loanId, bookId])
+  @@index([loanId])
+  @@index([bookId])
+  @@map("loan_items")
+}

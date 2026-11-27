@@ -1,0 +1,1519 @@
+{
+  "info": {
+    "_postman_id": "a71b2c90-5f44-48d3-9d9c-8b3d12c4e901",
+    "name": "Library Management API",
+    "description": "Postman Collection lengkap untuk menguji 15 endpoint Library Management API (NestJS + PostgreSQL + Prisma) beserta skenario Business Logic (validasi stok, peminjaman multi-buku, proteksi hapus data aktif, pengembalian tepat waktu & terlambat, serta perhitungan denda Rp2.000/buku/hari).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (!pm.environment.get('RUN_SUFFIX')) {",
+          "  pm.environment.set('RUN_SUFFIX', String(Date.now()).slice(-6));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Books",
+      "description": "Manajemen buku: CRUD, pencarian berdasarkan judul/penulis, pengecekan stok, dan validasi stok tidak boleh negatif.",
+      "item": [
+        {
+          "name": "POST /books - Tambah Buku 1 (Stok 5)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 201 Created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Response sukses dan memiliki data buku dengan stok 5', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.id).to.be.a('number');",
+                  "  pm.expect(json.data.stock).to.eql(5);",
+                  "});",
+                  "pm.environment.set('BOOK_ID_1', String(json.data.id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Clean Code\",\n  \"author\": \"Robert C. Martin\",\n  \"isbn\": \"978-0132350884-{{RUN_SUFFIX}}\",\n  \"publisher\": \"Prentice Hall\",\n  \"stock\": 5\n}"
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/books",
+              "host": ["{{BASE_URL}}"],
+              "path": ["books"]
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created - Buku Berhasil Ditambahkan",
+              "originalRequest": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Clean Code\",\n  \"author\": \"Robert C. Martin\",\n  \"isbn\": \"978-0132350884-100001\",\n  \"publisher\": \"Prentice Hall\",\n  \"stock\": 5\n}"
+                },
+                "url": {
+                  "raw": "{{BASE_URL}}/books",
+                  "host": ["{{BASE_URL}}"],
+                  "path": ["books"]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 201,\n  \"message\": \"Buku berhasil ditambahkan\",\n  \"data\": {\n    \"id\": 1,\n    \"title\": \"Clean Code\",\n    \"author\": \"Robert C. Martin\",\n    \"isbn\": \"978-0132350884-100001\",\n    \"publisher\": \"Prentice Hall\",\n    \"stock\": 5,\n    \"createdAt\": \"2026-11-27T04:00:00.000Z\",\n    \"updatedAt\": \"2026-11-27T04:00:00.000Z\"\n  },\n  \"timestamp\": \"2026-11-27T04:00:00.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST /books - Tambah Buku 2 (Stok 3)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 201 Created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.environment.set('BOOK_ID_2', String(json.data.id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Refactoring\",\n  \"author\": \"Martin Fowler\",\n  \"isbn\": \"978-0134757599-{{RUN_SUFFIX}}\",\n  \"publisher\": \"Addison-Wesley\",\n  \"stock\": 3\n}"
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/books",
+              "host": ["{{BASE_URL}}"],
+              "path": ["books"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /books - Tambah Buku 3 (Stok 0 - Uji Stok Habis)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 201 Created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Stok awal buku adalah 0', function () {",
+                  "  pm.expect(json.data.stock).to.eql(0);",
+                  "});",
+                  "pm.environment.set('BOOK_ID_EMPTY', String(json.data.id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Domain-Driven Design\",\n  \"author\": \"Eric Evans\",\n  \"isbn\": \"978-0321125217-{{RUN_SUFFIX}}\",\n  \"publisher\": \"Addison-Wesley\",\n  \"stock\": 0\n}"
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/books",
+              "host": ["{{BASE_URL}}"],
+              "path": ["books"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /books - Tambah Buku Sementara (Untuk Uji Hapus)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 201 Created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.environment.set('BOOK_ID_TEMP', String(json.data.id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Buku Sementara\",\n  \"author\": \"Penulis Uji\",\n  \"isbn\": \"978-6020000001-{{RUN_SUFFIX}}\",\n  \"publisher\": \"Penerbit Uji\",\n  \"stock\": 2\n}"
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/books",
+              "host": ["{{BASE_URL}}"],
+              "path": ["books"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /books - [Negatif] Stok Negatif Ditolak (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 400 Bad Request', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Response menyatakan gagal validasi', function () {",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Buku Stok Negatif\",\n  \"author\": \"Anonim\",\n  \"isbn\": \"978-6020000999-{{RUN_SUFFIX}}\",\n  \"publisher\": \"Penerbit Uji\",\n  \"stock\": -3\n}"
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/books",
+              "host": ["{{BASE_URL}}"],
+              "path": ["books"]
+            }
+          },
+          "response": [
+            {
+              "name": "400 Bad Request - Stok Negatif",
+              "originalRequest": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Buku Stok Negatif\",\n  \"author\": \"Anonim\",\n  \"isbn\": \"978-6020000999-100001\",\n  \"publisher\": \"Penerbit Uji\",\n  \"stock\": -3\n}"
+                },
+                "url": {
+                  "raw": "{{BASE_URL}}/books",
+                  "host": ["{{BASE_URL}}"],
+                  "path": ["books"]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"statusCode\": 400,\n  \"message\": [\"Stok buku tidak boleh negatif\"],\n  \"error\": \"Bad Request\",\n  \"timestamp\": \"2026-11-27T04:00:00.000Z\",\n  \"path\": \"/books\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "GET /books - Lihat Seluruh Buku",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Daftar buku berupa array dan tidak kosong', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data).to.be.an('array');",
+                  "  pm.expect(json.data.length).to.be.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/books",
+              "host": ["{{BASE_URL}}"],
+              "path": ["books"]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK - Daftar Buku",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{BASE_URL}}/books",
+                  "host": ["{{BASE_URL}}"],
+                  "path": ["books"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Daftar buku berhasil diambil\",\n  \"data\": [\n    {\n      \"id\": 1,\n      \"title\": \"Clean Code\",\n      \"author\": \"Robert C. Martin\",\n      \"isbn\": \"978-0132350884-100001\",\n      \"publisher\": \"Prentice Hall\",\n      \"stock\": 5,\n      \"createdAt\": \"2026-11-27T04:00:00.000Z\",\n      \"updatedAt\": \"2026-11-27T04:00:00.000Z\"\n    }\n  ],\n  \"timestamp\": \"2026-11-27T04:00:00.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "GET /books?search=Clean - Cari Buku Berdasarkan Judul/Penulis",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Hasil pencarian mengandung Clean Code', function () {",
+                  "  pm.expect(json.data.some(b => b.title.includes('Clean'))).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/books?search=Clean&inStock=true",
+              "host": ["{{BASE_URL}}"],
+              "path": ["books"],
+              "query": [
+                { "key": "search", "value": "Clean" },
+                { "key": "inStock", "value": "true" }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /books/:id - Lihat Detail & Stok Buku 1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Detail buku sesuai BOOK_ID_1', function () {",
+                  "  pm.expect(String(json.data.id)).to.eql(pm.environment.get('BOOK_ID_1'));",
+                  "  pm.expect(json.data.stock).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/books/{{BOOK_ID_1}}",
+              "host": ["{{BASE_URL}}"],
+              "path": ["books", "{{BOOK_ID_1}}"]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK - Detail Buku",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{BASE_URL}}/books/1",
+                  "host": ["{{BASE_URL}}"],
+                  "path": ["books", "1"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Detail buku berhasil diambil\",\n  \"data\": {\n    \"id\": 1,\n    \"title\": \"Clean Code\",\n    \"author\": \"Robert C. Martin\",\n    \"isbn\": \"978-0132350884-100001\",\n    \"publisher\": \"Prentice Hall\",\n    \"stock\": 5,\n    \"createdAt\": \"2026-11-27T04:00:00.000Z\",\n    \"updatedAt\": \"2026-11-27T04:00:00.000Z\"\n  },\n  \"timestamp\": \"2026-11-27T04:00:00.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "PATCH /books/:id - Ubah Data Buku 1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Judul dan stok buku berhasil diperbarui', function () {",
+                  "  pm.expect(json.data.title).to.eql('Clean Code (Revised Edition)');",
+                  "  pm.expect(json.data.stock).to.eql(6);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Clean Code (Revised Edition)\",\n  \"stock\": 6\n}"
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/books/{{BOOK_ID_1}}",
+              "host": ["{{BASE_URL}}"],
+              "path": ["books", "{{BOOK_ID_1}}"]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK - Buku Diperbarui",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Clean Code (Revised Edition)\",\n  \"stock\": 6\n}"
+                },
+                "url": {
+                  "raw": "{{BASE_URL}}/books/1",
+                  "host": ["{{BASE_URL}}"],
+                  "path": ["books", "1"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Data buku berhasil diperbarui\",\n  \"data\": {\n    \"id\": 1,\n    \"title\": \"Clean Code (Revised Edition)\",\n    \"author\": \"Robert C. Martin\",\n    \"isbn\": \"978-0132350884-100001\",\n    \"publisher\": \"Prentice Hall\",\n    \"stock\": 6,\n    \"createdAt\": \"2026-11-27T04:00:00.000Z\",\n    \"updatedAt\": \"2026-11-27T04:01:00.000Z\"\n  },\n  \"timestamp\": \"2026-11-27T04:01:00.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "DELETE /books/:id - Hapus Buku Sementara",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Buku berhasil dihapus', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/books/{{BOOK_ID_TEMP}}",
+              "host": ["{{BASE_URL}}"],
+              "path": ["books", "{{BOOK_ID_TEMP}}"]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK - Buku Dihapus",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{BASE_URL}}/books/4",
+                  "host": ["{{BASE_URL}}"],
+                  "path": ["books", "4"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Buku berhasil dihapus\",\n  \"data\": {\n    \"id\": 4,\n    \"title\": \"Buku Sementara\",\n    \"author\": \"Penulis Uji\",\n    \"isbn\": \"978-6020000001-100001\",\n    \"publisher\": \"Penerbit Uji\",\n    \"stock\": 2\n  },\n  \"timestamp\": \"2026-11-27T04:01:30.000Z\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Members",
+      "description": "Manajemen anggota: pendaftaran, pencarian berdasarkan nama, pembaruan, penghapusan, dan validasi email unik.",
+      "item": [
+        {
+          "name": "POST /members - Daftarkan Anggota 1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 201 Created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Anggota berhasil didaftarkan', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.id).to.be.a('number');",
+                  "});",
+                  "pm.environment.set('MEMBER_ID_1', String(json.data.id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Budi Santoso\",\n  \"email\": \"budi.santoso.{{RUN_SUFFIX}}@example.com\",\n  \"phone\": \"081234567890\",\n  \"address\": \"Jl. Merdeka No. 10, Jakarta\"\n}"
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/members",
+              "host": ["{{BASE_URL}}"],
+              "path": ["members"]
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created - Anggota Didaftarkan",
+              "originalRequest": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Budi Santoso\",\n  \"email\": \"budi.santoso.100001@example.com\",\n  \"phone\": \"081234567890\",\n  \"address\": \"Jl. Merdeka No. 10, Jakarta\"\n}"
+                },
+                "url": {
+                  "raw": "{{BASE_URL}}/members",
+                  "host": ["{{BASE_URL}}"],
+                  "path": ["members"]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 201,\n  \"message\": \"Anggota berhasil didaftarkan\",\n  \"data\": {\n    \"id\": 1,\n    \"name\": \"Budi Santoso\",\n    \"email\": \"budi.santoso.100001@example.com\",\n    \"phone\": \"081234567890\",\n    \"address\": \"Jl. Merdeka No. 10, Jakarta\",\n    \"createdAt\": \"2026-11-27T04:02:00.000Z\",\n    \"updatedAt\": \"2026-11-27T04:02:00.000Z\"\n  },\n  \"timestamp\": \"2026-11-27T04:02:00.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST /members - Daftarkan Anggota Sementara (Untuk Uji Hapus)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 201 Created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.environment.set('MEMBER_ID_TEMP', String(json.data.id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Anggota Sementara\",\n  \"email\": \"temp.member.{{RUN_SUFFIX}}@example.com\",\n  \"phone\": \"089999999999\",\n  \"address\": \"Jl. Uji Coba No. 99, Bandung\"\n}"
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/members",
+              "host": ["{{BASE_URL}}"],
+              "path": ["members"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /members - [Negatif] Email Duplikat Ditolak (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 409 Conflict', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Budi Duplikat\",\n  \"email\": \"budi.santoso.{{RUN_SUFFIX}}@example.com\",\n  \"phone\": \"081234567891\",\n  \"address\": \"Jl. Sudirman No. 5, Jakarta\"\n}"
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/members",
+              "host": ["{{BASE_URL}}"],
+              "path": ["members"]
+            }
+          },
+          "response": [
+            {
+              "name": "409 Conflict - Email Duplikat",
+              "originalRequest": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Budi Duplikat\",\n  \"email\": \"budi.santoso.100001@example.com\",\n  \"phone\": \"081234567891\",\n  \"address\": \"Jl. Sudirman No. 5, Jakarta\"\n}"
+                },
+                "url": {
+                  "raw": "{{BASE_URL}}/members",
+                  "host": ["{{BASE_URL}}"],
+                  "path": ["members"]
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"statusCode\": 409,\n  \"message\": \"Anggota dengan email \\\"budi.santoso.100001@example.com\\\" sudah terdaftar\",\n  \"error\": \"Conflict\",\n  \"timestamp\": \"2026-11-27T04:02:10.000Z\",\n  \"path\": \"/members\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "GET /members - Lihat Seluruh Anggota",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Daftar anggota berupa array', function () {",
+                  "  pm.expect(json.data).to.be.an('array');",
+                  "  pm.expect(json.data.length).to.be.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/members",
+              "host": ["{{BASE_URL}}"],
+              "path": ["members"]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK - Daftar Anggota",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{BASE_URL}}/members",
+                  "host": ["{{BASE_URL}}"],
+                  "path": ["members"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Daftar anggota berhasil diambil\",\n  \"data\": [\n    {\n      \"id\": 1,\n      \"name\": \"Budi Santoso\",\n      \"email\": \"budi.santoso.100001@example.com\",\n      \"phone\": \"081234567890\",\n      \"address\": \"Jl. Merdeka No. 10, Jakarta\"\n    }\n  ],\n  \"timestamp\": \"2026-11-27T04:02:20.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "GET /members?name=Budi - Cari Anggota Berdasarkan Nama",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Hasil pencarian mengandung Budi', function () {",
+                  "  pm.expect(json.data.some(m => m.name.includes('Budi'))).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/members?name=Budi",
+              "host": ["{{BASE_URL}}"],
+              "path": ["members"],
+              "query": [
+                { "key": "name", "value": "Budi" }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /members/:id - Lihat Detail Anggota 1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Detail anggota sesuai MEMBER_ID_1', function () {",
+                  "  pm.expect(String(json.data.id)).to.eql(pm.environment.get('MEMBER_ID_1'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/members/{{MEMBER_ID_1}}",
+              "host": ["{{BASE_URL}}"],
+              "path": ["members", "{{MEMBER_ID_1}}"]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK - Detail Anggota",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{BASE_URL}}/members/1",
+                  "host": ["{{BASE_URL}}"],
+                  "path": ["members", "1"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Detail anggota berhasil diambil\",\n  \"data\": {\n    \"id\": 1,\n    \"name\": \"Budi Santoso\",\n    \"email\": \"budi.santoso.100001@example.com\",\n    \"phone\": \"081234567890\",\n    \"address\": \"Jl. Merdeka No. 10, Jakarta\"\n  },\n  \"timestamp\": \"2026-11-27T04:02:30.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "PATCH /members/:id - Ubah Data Anggota 1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Nomor telepon anggota diperbarui', function () {",
+                  "  pm.expect(json.data.phone).to.eql('081298765432');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"081298765432\",\n  \"address\": \"Jl. Gatot Subroto No. 25, Jakarta\"\n}"
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/members/{{MEMBER_ID_1}}",
+              "host": ["{{BASE_URL}}"],
+              "path": ["members", "{{MEMBER_ID_1}}"]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK - Data Anggota Diperbarui",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phone\": \"081298765432\",\n  \"address\": \"Jl. Gatot Subroto No. 25, Jakarta\"\n}"
+                },
+                "url": {
+                  "raw": "{{BASE_URL}}/members/1",
+                  "host": ["{{BASE_URL}}"],
+                  "path": ["members", "1"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Data anggota berhasil diperbarui\",\n  \"data\": {\n    \"id\": 1,\n    \"name\": \"Budi Santoso\",\n    \"email\": \"budi.santoso.100001@example.com\",\n    \"phone\": \"081298765432\",\n    \"address\": \"Jl. Gatot Subroto No. 25, Jakarta\"\n  },\n  \"timestamp\": \"2026-11-27T04:02:40.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "DELETE /members/:id - Hapus Anggota Sementara",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/members/{{MEMBER_ID_TEMP}}",
+              "host": ["{{BASE_URL}}"],
+              "path": ["members", "{{MEMBER_ID_TEMP}}"]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK - Anggota Dihapus",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{BASE_URL}}/members/2",
+                  "host": ["{{BASE_URL}}"],
+                  "path": ["members", "2"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Anggota berhasil dihapus\",\n  \"data\": {\n    \"id\": 2,\n    \"name\": \"Anggota Sementara\"\n  },\n  \"timestamp\": \"2026-11-27T04:02:50.000Z\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Loans",
+      "description": "Manajemen peminjaman buku, validasi stok & anggota, transaksi multi-buku, pengurangan stok otomatis, dan proteksi penghapusan buku/anggota dengan peminjaman aktif.",
+      "item": [
+        {
+          "name": "POST /loans - [Negatif] Stok Buku Kosong Ditolak (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 409 Conflict', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Pesan menjelaskan stok kosong', function () {",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message.toLowerCase()).to.include('kosong');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"memberId\": {{MEMBER_ID_1}},\n  \"items\": [\n    { \"bookId\": {{BOOK_ID_EMPTY}}, \"quantity\": 1 }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/loans",
+              "host": ["{{BASE_URL}}"],
+              "path": ["loans"]
+            }
+          },
+          "response": [
+            {
+              "name": "409 Conflict - Stok Buku Kosong",
+              "originalRequest": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"memberId\": 1,\n  \"items\": [\n    { \"bookId\": 3, \"quantity\": 1 }\n  ]\n}"
+                },
+                "url": {
+                  "raw": "{{BASE_URL}}/loans",
+                  "host": ["{{BASE_URL}}"],
+                  "path": ["loans"]
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"statusCode\": 409,\n  \"message\": \"Stok buku \\\"Domain-Driven Design\\\" (ID: 3) sedang kosong dan tidak dapat dipinjam\",\n  \"error\": \"Conflict\",\n  \"timestamp\": \"2026-11-27T04:03:00.000Z\",\n  \"path\": \"/loans\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST /loans - [Negatif] Quantity <= 0 Ditolak (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 400 Bad Request', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"memberId\": {{MEMBER_ID_1}},\n  \"items\": [\n    { \"bookId\": {{BOOK_ID_1}}, \"quantity\": 0 }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/loans",
+              "host": ["{{BASE_URL}}"],
+              "path": ["loans"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /loans - [Negatif] Anggota Tidak Terdaftar Ditolak (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 404 Not Found', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"memberId\": 999999,\n  \"items\": [\n    { \"bookId\": {{BOOK_ID_1}}, \"quantity\": 1 }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/loans",
+              "host": ["{{BASE_URL}}"],
+              "path": ["loans"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /loans - Peminjaman Berhasil Multi-Buku (Tepat Waktu)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 201 Created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Status peminjaman BORROWED dengan 2 jenis buku dan batas 7 hari', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.status).to.eql('BORROWED');",
+                  "  pm.expect(json.data.items.length).to.eql(2);",
+                  "  const loanDate = new Date(json.data.loanDate);",
+                  "  const dueDate = new Date(json.data.dueDate);",
+                  "  const diffDays = Math.round((dueDate - loanDate) / (24 * 60 * 60 * 1000));",
+                  "  pm.expect(diffDays).to.eql(7);",
+                  "});",
+                  "pm.environment.set('LOAN_ID_1', String(json.data.id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"memberId\": {{MEMBER_ID_1}},\n  \"items\": [\n    { \"bookId\": {{BOOK_ID_1}}, \"quantity\": 2 },\n    { \"bookId\": {{BOOK_ID_2}}, \"quantity\": 1 }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/loans",
+              "host": ["{{BASE_URL}}"],
+              "path": ["loans"]
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created - Peminjaman Multi-Buku Berhasil",
+              "originalRequest": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"memberId\": 1,\n  \"items\": [\n    { \"bookId\": 1, \"quantity\": 2 },\n    { \"bookId\": 2, \"quantity\": 1 }\n  ]\n}"
+                },
+                "url": {
+                  "raw": "{{BASE_URL}}/loans",
+                  "host": ["{{BASE_URL}}"],
+                  "path": ["loans"]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 201,\n  \"message\": \"Transaksi peminjaman berhasil dibuat\",\n  \"data\": {\n    \"id\": 1,\n    \"memberId\": 1,\n    \"loanDate\": \"2026-11-27T04:03:30.000Z\",\n    \"dueDate\": \"2026-12-04T04:03:30.000Z\",\n    \"returnDate\": null,\n    \"status\": \"BORROWED\",\n    \"totalFine\": 0,\n    \"items\": [\n      { \"id\": 1, \"loanId\": 1, \"bookId\": 1, \"quantity\": 2 },\n      { \"id\": 2, \"loanId\": 1, \"bookId\": 2, \"quantity\": 1 }\n    ]\n  },\n  \"timestamp\": \"2026-11-27T04:03:30.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST /loans - Peminjaman Berhasil (Skenario Uji Denda Terlambat)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 201 Created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.environment.set('LOAN_ID_LATE', String(json.data.id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"memberId\": {{MEMBER_ID_1}},\n  \"loanDate\": \"{{LATE_LOAN_DATE}}\",\n  \"items\": [\n    { \"bookId\": {{BOOK_ID_1}}, \"quantity\": 2 }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/loans",
+              "host": ["{{BASE_URL}}"],
+              "path": ["loans"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /loans - Lihat Seluruh Peminjaman",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Daftar peminjaman tidak kosong', function () {",
+                  "  pm.expect(json.data).to.be.an('array');",
+                  "  pm.expect(json.data.length).to.be.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/loans",
+              "host": ["{{BASE_URL}}"],
+              "path": ["loans"]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK - Daftar Peminjaman",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{BASE_URL}}/loans",
+                  "host": ["{{BASE_URL}}"],
+                  "path": ["loans"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Daftar transaksi peminjaman berhasil diambil\",\n  \"data\": [\n    {\n      \"id\": 1,\n      \"memberId\": 1,\n      \"status\": \"BORROWED\",\n      \"totalFine\": 0\n    }\n  ],\n  \"timestamp\": \"2026-11-27T04:04:00.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "GET /loans/:id - Lihat Detail Peminjaman 1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Detail transaksi sesuai LOAN_ID_1', function () {",
+                  "  pm.expect(String(json.data.id)).to.eql(pm.environment.get('LOAN_ID_1'));",
+                  "  pm.expect(json.data.items).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/loans/{{LOAN_ID_1}}",
+              "host": ["{{BASE_URL}}"],
+              "path": ["loans", "{{LOAN_ID_1}}"]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK - Detail Peminjaman",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{BASE_URL}}/loans/1",
+                  "host": ["{{BASE_URL}}"],
+                  "path": ["loans", "1"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Detail transaksi peminjaman berhasil diambil\",\n  \"data\": {\n    \"id\": 1,\n    \"memberId\": 1,\n    \"status\": \"BORROWED\",\n    \"totalFine\": 0,\n    \"items\": [\n      { \"id\": 1, \"loanId\": 1, \"bookId\": 1, \"quantity\": 2 },\n      { \"id\": 2, \"loanId\": 1, \"bookId\": 2, \"quantity\": 1 }\n    ]\n  },\n  \"timestamp\": \"2026-11-27T04:04:10.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "GET /loans/member/:memberId - Lihat Peminjaman Berdasarkan Anggota",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Semua transaksi milik MEMBER_ID_1', function () {",
+                  "  pm.expect(json.data.length).to.be.at.least(2);",
+                  "  json.data.forEach(loan => {",
+                  "    pm.expect(String(loan.memberId)).to.eql(pm.environment.get('MEMBER_ID_1'));",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/loans/member/{{MEMBER_ID_1}}",
+              "host": ["{{BASE_URL}}"],
+              "path": ["loans", "member", "{{MEMBER_ID_1}}"]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK - Peminjaman Anggota",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{BASE_URL}}/loans/member/1",
+                  "host": ["{{BASE_URL}}"],
+                  "path": ["loans", "member", "1"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Daftar peminjaman anggota berhasil diambil\",\n  \"data\": [\n    { \"id\": 2, \"memberId\": 1, \"status\": \"BORROWED\", \"totalFine\": 0 },\n    { \"id\": 1, \"memberId\": 1, \"status\": \"BORROWED\", \"totalFine\": 0 }\n  ],\n  \"timestamp\": \"2026-11-27T04:04:20.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "DELETE /books/:id - [Negatif] Hapus Buku dengan Peminjaman Aktif Ditolak (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 409 Conflict', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/books/{{BOOK_ID_1}}",
+              "host": ["{{BASE_URL}}"],
+              "path": ["books", "{{BOOK_ID_1}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /members/:id - [Negatif] Hapus Anggota dengan Peminjaman Aktif Ditolak (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 409 Conflict', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/members/{{MEMBER_ID_1}}",
+              "host": ["{{BASE_URL}}"],
+              "path": ["members", "{{MEMBER_ID_1}}"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Returns",
+      "description": "Pengembalian buku, penambahan stok otomatis, pencegahan pengembalian ganda, dan perhitungan denda keterlambatan (Rp2.000/buku/hari).",
+      "item": [
+        {
+          "name": "POST /loans/:id/return - Pengembalian Tepat Waktu (Denda Rp0)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Status menjadi RETURNED dan denda Rp0', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.status).to.eql('RETURNED');",
+                  "  pm.expect(json.data.returnDate).to.not.be.null;",
+                  "  pm.expect(json.data.totalFine).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/loans/{{LOAN_ID_1}}/return",
+              "host": ["{{BASE_URL}}"],
+              "path": ["loans", "{{LOAN_ID_1}}", "return"]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK - Pengembalian Tepat Waktu (Rp0)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{}" },
+                "url": {
+                  "raw": "{{BASE_URL}}/loans/1/return",
+                  "host": ["{{BASE_URL}}"],
+                  "path": ["loans", "1", "return"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Pengembalian buku berhasil diproses\",\n  \"data\": {\n    \"id\": 1,\n    \"memberId\": 1,\n    \"status\": \"RETURNED\",\n    \"returnDate\": \"2026-11-27T04:05:00.000Z\",\n    \"totalFine\": 0,\n    \"fineDetails\": {\n      \"lateDays\": 0,\n      \"totalBooks\": 3,\n      \"finePerBookPerDay\": 2000,\n      \"totalFine\": 0\n    }\n  },\n  \"timestamp\": \"2026-11-27T04:05:00.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST /loans/:id/return - [Negatif] Pengembalian Ganda Ditolak (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 409 Conflict', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Pesan menyatakan sudah dikembalikan', function () {",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message.toLowerCase()).to.include('sudah dikembalikan');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/loans/{{LOAN_ID_1}}/return",
+              "host": ["{{BASE_URL}}"],
+              "path": ["loans", "{{LOAN_ID_1}}", "return"]
+            }
+          },
+          "response": [
+            {
+              "name": "409 Conflict - Sudah Dikembalikan",
+              "originalRequest": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{}" },
+                "url": {
+                  "raw": "{{BASE_URL}}/loans/1/return",
+                  "host": ["{{BASE_URL}}"],
+                  "path": ["loans", "1", "return"]
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"statusCode\": 409,\n  \"message\": \"Transaksi peminjaman dengan ID 1 sudah dikembalikan sebelumnya\",\n  \"error\": \"Conflict\",\n  \"timestamp\": \"2026-11-27T04:05:10.000Z\",\n  \"path\": \"/loans/1/return\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST /loans/:id/return - Pengembalian Terlambat 3 Hari (2 Buku = Denda Rp12.000)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Denda terlambat 3 hari x 2 buku x Rp2.000 = Rp12.000', function () {",
+                  "  pm.expect(json.data.status).to.eql('RETURNED');",
+                  "  pm.expect(json.data.totalFine).to.eql(12000);",
+                  "  pm.expect(json.data.fineDetails.lateDays).to.eql(3);",
+                  "  pm.expect(json.data.fineDetails.totalBooks).to.eql(2);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"returnDate\": \"{{LATE_RETURN_DATE}}\"\n}"
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/loans/{{LOAN_ID_LATE}}/return",
+              "host": ["{{BASE_URL}}"],
+              "path": ["loans", "{{LOAN_ID_LATE}}", "return"]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK - Pengembalian Terlambat (Denda Rp12.000)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"returnDate\": \"2026-11-11T00:00:00.000Z\"\n}"
+                },
+                "url": {
+                  "raw": "{{BASE_URL}}/loans/2/return",
+                  "host": ["{{BASE_URL}}"],
+                  "path": ["loans", "2", "return"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Pengembalian buku berhasil diproses\",\n  \"data\": {\n    \"id\": 2,\n    \"memberId\": 1,\n    \"loanDate\": \"2026-11-01T00:00:00.000Z\",\n    \"dueDate\": \"2026-11-08T00:00:00.000Z\",\n    \"returnDate\": \"2026-11-11T00:00:00.000Z\",\n    \"status\": \"RETURNED\",\n    \"totalFine\": 12000,\n    \"fineDetails\": {\n      \"lateDays\": 3,\n      \"totalBooks\": 2,\n      \"finePerBookPerDay\": 2000,\n      \"totalFine\": 12000\n    }\n  },\n  \"timestamp\": \"2026-11-27T04:05:30.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "GET /books/:id - Verifikasi Stok Buku 1 Kembali Utuh (6)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status response adalah 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Stok Buku 1 kembali menjadi 6 setelah semua pengembalian', function () {",
+                  "  pm.expect(json.data.stock).to.eql(6);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/books/{{BOOK_ID_1}}",
+              "host": ["{{BASE_URL}}"],
+              "path": ["books", "{{BOOK_ID_1}}"]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
